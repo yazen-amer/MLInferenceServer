@@ -1,0 +1,9 @@
+build*/
+.cache/
+__pycache__/
+.venv/
+models/generated/
+*.onnx
+*.pth
+*.bin
+*.log

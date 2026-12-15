@@ -1,0 +1,57 @@
+# Architectural decisions
+
+## 001: One C++ process with ONNX Runtime CPU
+
+The server owns validation, eventual queueing/batching, response association and
+instrumentation. ONNX Runtime performs numerical inference. Its C++ RAII wrapper
+keeps lifetime rules visible. Model export and numerical parity are required, not
+assumed. OpenVINO is a useful Intel-oriented alternative; no speed comparison has
+been measured. LibTorch adds deployment machinery; new TorchScript deployment is
+not selected because PyTorch deprecates that path. No GPU dependency is needed.
+
+## 002: A real model, with a deliberately narrow tensor API
+
+Use torchvision ResNet-18 IMAGENET1K_V1, exported in eval mode with a dynamic batch
+dimension. Phase 1 serves only one preprocessed [1,3,224,224] float32 tensor per
+request, in little-endian contiguous NCHW order. Binary input avoids JSON float
+parsing dominating a model-serving exercise. Python prepares inputs; JPEG decoding
+is outside the measured C++ path. JSON outputs expose top-five class IDs and logits,
+not misleadingly labelled probabilities. Generated RGB fixtures check numerical
+correctness, not image-classification accuracy on a real-world dataset.
+
+## 003: A fair serial baseline
+
+Load once, validate the model contract, warm up, and run one HTTP handler. Use one
+ORT intra-op thread, sequential graph execution, and a fixed graph-optimization
+level. Runtime optimization already exists; 'baseline' means no custom serving
+optimization, not deliberately disabling all runtime improvements. Never load the
+model per request. Direct-call and HTTP measurements have different boundaries.
+
+## 004: Explicit transport boundaries
+
+cpp-httplib provides ordinary blocking HTTP without an async networking framework.
+Fix its handler count and pending-connection limit instead of using auto-scaling
+defaults. The transport queue is not our future inference queue; it is not timed
+by handler instrumentation. Saturated transport admission may close connections,
+not return HTTP 503. Keep-alive timeout/count and read/write bounds are explicit.
+HTTP readiness shares the serial handler and can wait behind inference. This is a
+localhost lab service, not a public hardened deployment.
+
+## 005: Independent, pinned builds and proportionate verification
+
+Linux x86-64 Docker is the supported Phase 1 environment. The host has no C++ build
+tools on PATH. CMake pins source downloads by SHA256; ORT uses a versioned official
+CPU release with SHA256 verification. Python model tools use separately pinned
+dependencies. Mutable OS/base-image tags and transitive Python dependencies are
+documented reproducibility limits unless frozen in the preparation evidence.
+Use unit tests for input/ordering logic and integration tests against real inference.
+Sanitizers check our code; prebuilt ORT itself is not sanitizer-instrumented.
+
+## Primary references
+
+- https://onnxruntime.ai/docs/get-started/with-cpp.html
+- https://onnxruntime.ai/docs/performance/tune-performance/threading.html
+- https://github.com/yhirose/cpp-httplib#default-thread-pool-support
+- https://docs.pytorch.org/vision/0.29/models/generated/torchvision.models.resnet18.html
+- https://docs.pytorch.org/docs/stable/notes/cpu_threading_torchscript_inference.html
+- https://docs.openvino.ai/2025/openvino-workflow/running-inference/optimize-inference/high-level-performance-hints.html

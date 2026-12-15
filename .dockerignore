@@ -1,0 +1,6 @@
+.git
+.cache
+build*
+models/generated
+benchmarks/results
+__pycache__
