@@ -1,5 +1,10 @@
 name: Phase verification
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    paths-ignore: ["docs/**", "**.md", "benchmarks/results/**"]
+  pull_request:
+    paths-ignore: ["docs/**", "**.md", "benchmarks/results/**"]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -14,6 +19,11 @@ jobs:
         run: docker compose --profile tools run --build --rm test
       - name: Address and undefined-behavior sanitizers
         run: docker compose --profile tools run --build --rm sanitize
+      - name: Minimal runtime through published port
+        run: |
+          docker compose up --build -d server
+          python tools/runtime_smoke.py
+          docker compose stop server
       - name: Preserve failure diagnostics
         if: failure()
         run: docker compose logs --no-color

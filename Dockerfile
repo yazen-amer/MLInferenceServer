@@ -26,6 +26,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 ca-c
 COPY --from=build /opt/onnxruntime/lib /opt/onnxruntime/lib
 COPY --from=build /opt/onnxruntime/LICENSE /opt/onnxruntime/ThirdPartyNotices.txt /usr/share/doc/onnxruntime/
 COPY --from=build /work/build/mlserve /usr/local/bin/mlserve
+COPY third_party /usr/share/doc/mlserve
 ENV LD_LIBRARY_PATH=/opt/onnxruntime/lib
 USER app
 EXPOSE 8081
