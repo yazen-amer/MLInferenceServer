@@ -1,0 +1,20 @@
+[
+  {
+    "name": "mlinference-test",
+    "id": "sha256:9cd0fce146bb1af57f58eda558289363810b9c5203cfc7b8e3049bac096131d9",
+    "size_bytes": 1075553185,
+    "created": "2026-12-15T02:03:36.708907964Z"
+  },
+  {
+    "name": "mlinference-server",
+    "id": "sha256:5faeb26880e6c7912b0c7859a3a9aec7ccf3500eb4922e35fdb5883358d1eb56",
+    "size_bytes": 185871770,
+    "created": "2026-12-15T02:03:01.235510838Z"
+  },
+  {
+    "name": "mlinference-prepare",
+    "id": "sha256:3fa2c98870fd7004c83e6a039f56fe034665ba10c5c22c819f17ab34dfc824b9",
+    "size_bytes": 1561997358,
+    "created": "2026-12-15T01:53:39.772749268Z"
+  }
+]

@@ -3,7 +3,7 @@
 A C++ CPU inference server built incrementally to study serving overhead,
 concurrency, batching, memory ownership, and performance measurement.
 
-**Phase 1 is in verification.** It runs pretrained ResNet-18 through ONNX Runtime,
+**Phase 1 is implemented and verified.** It runs pretrained ResNet-18 through ONNX Runtime,
 with one HTTP handler and batch size one. No custom execution pool or dynamic
 batching is implemented yet. 'High performance' is the project's objective, not
 an already demonstrated comparison with another server.
@@ -52,7 +52,8 @@ See [the complete contract](docs/architecture.md) for errors and timing boundari
 ```powershell
 docker compose --profile tools run --build --rm sanitize
 docker compose --profile tools run --rm test python3 tools/integration.py --binary build/mlserve --models /models --evidence /evidence/phase-1-parity.json
-docker compose --profile tools run --rm -v "${PWD}/benchmarks/results:/results" test python3 benchmarks/baseline.py --output /results/phase-1.json
+$revision = git rev-parse HEAD
+docker compose --profile tools run --rm -e "GIT_REVISION=$revision" -v "${PWD}/benchmarks/results:/results" test python3 benchmarks/baseline.py --output /results/repeated-baseline.json
 ```
 
 Run benchmarks after builds and tests finish. The default baseline runs five
@@ -65,6 +66,7 @@ and 1500 MiB memory limit shared with the Python client.
 - [Decisions and alternatives](docs/decisions.md)
 - [Roadmap and phase gates](docs/roadmap.md)
 - [Benchmark method](docs/benchmarking.md)
+- [All five initial baseline trials](benchmarks/results/phase-1-summary.md) and [raw samples](benchmarks/results/phase-1.json)
 - [Phase 1 lesson](docs/lessons/phase-1.md) and [separate answers](docs/lessons/phase-1-answers.md)
 - [Phase 1 verification](docs/verification/phase-1.md)
 - [Resume state for the next session](PROJECT_STATE.md)

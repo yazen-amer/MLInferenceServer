@@ -1,0 +1,9 @@
+verify	Release correctness	2026-12-15T02:09:39.0603060Z 1/2 Test #1: core .............................   Passed    0.00 sec
+verify	Release correctness	2026-12-15T02:09:40.2596737Z 2/2 Test #2: http_integration .................   Passed    1.20 sec
+verify	Release correctness	2026-12-15T02:09:40.2604120Z 100% tests passed, 0 tests failed out of 2
+verify	Release correctness	2026-12-15T02:09:40.2604756Z Total Test time (real) =   1.20 sec
+verify	Address and undefined-behavior sanitizers	2026-12-15T02:10:15.6511102Z 1/2 Test #1: core .............................   Passed    0.02 sec
+verify	Address and undefined-behavior sanitizers	2026-12-15T02:10:18.1741577Z 2/2 Test #2: http_integration .................   Passed    2.52 sec
+verify	Address and undefined-behavior sanitizers	2026-12-15T02:10:18.1742492Z 100% tests passed, 0 tests failed out of 2
+verify	Address and undefined-behavior sanitizers	2026-12-15T02:10:18.1743030Z Total Test time (real) =   2.54 sec
+verify	Minimal runtime through published port	2026-12-15T02:10:24.9797296Z   "passed": true,

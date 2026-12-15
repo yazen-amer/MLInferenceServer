@@ -1,0 +1,20 @@
+{
+  "cpu": "AMD Ryzen 5 8640HS w/ Radeon 760M Graphics",
+  "physical_cores": 6,
+  "logical_processors": 12,
+  "memory_bytes": 7833767936,
+  "docker": {
+    "OSType": "linux",
+    "Architecture": "x86_64",
+    "NCPU": 12,
+    "MemTotal": 5156061184,
+    "ServerVersion": "29.9.2"
+  },
+  "captured_utc": "2026-12-15T01:56:52.086817+00:00",
+  "notes": [
+    "Laptop, Docker Desktop Linux VM. Runtime and client share test-container quota.",
+    "MLTaskScheduler API/PostgreSQL left running; no scheduler workers or benchmarks running.",
+    "CPU temperature, frequency and turbo behavior were not controlled. Laptop/VM results are descriptive."
+  ],
+  "windows_power_scheme": "Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)"
+}

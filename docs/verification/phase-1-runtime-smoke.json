@@ -1,0 +1,66 @@
+{
+  "captured_utc": "2026-12-15T02:12:06.748628+00:00",
+  "path": "host loopback -> Docker published port -> minimal runtime image",
+  "passed": true,
+  "metadata": {
+    "batch_size": 1,
+    "graph_execution": "sequential",
+    "graph_optimization": "all",
+    "http_handlers": 1,
+    "input": {
+      "dtype": "float32-le",
+      "layout": "NCHW",
+      "name": "images",
+      "shape": [
+        1,
+        3,
+        224,
+        224
+      ]
+    },
+    "intra_op_threads": 1,
+    "output": {
+      "name": "logits",
+      "shape": [
+        1,
+        1000
+      ]
+    },
+    "phase": 1,
+    "runtime": "1.32.0",
+    "transport_pending_limit": 16
+  },
+  "response": {
+    "batch_size": 1,
+    "predictions": [
+      {
+        "class_id": 107,
+        "logit": 8.055490493774414
+      },
+      {
+        "class_id": 971,
+        "logit": 6.54493522644043
+      },
+      {
+        "class_id": 562,
+        "logit": 6.539633750915527
+      },
+      {
+        "class_id": 4,
+        "logit": 5.744351387023926
+      },
+      {
+        "class_id": 983,
+        "logit": 5.695796489715576
+      }
+    ],
+    "timings_us": {
+      "application_queue_wait": null,
+      "engine": 56751.336,
+      "handler_before_serialization": 57206.792,
+      "postprocess": 13.064,
+      "validation": 442.392
+    }
+  },
+  "note": "One functional request, not a performance measurement."
+}

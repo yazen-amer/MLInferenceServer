@@ -1,0 +1,15 @@
+{
+  "image_id": "sha256:5faeb26880e6c7912b0c7859a3a9aec7ccf3500eb4922e35fdb5883358d1eb56",
+  "configured_user": "app",
+  "memory_limit_bytes": 1572864000,
+  "nano_cpus": 2000000000,
+  "port_bindings": {
+    "8081/tcp": [
+      {
+        "HostIp": "127.0.0.1",
+        "HostPort": "8081"
+      }
+    ]
+  },
+  "model_mount_read_only": true
+}
