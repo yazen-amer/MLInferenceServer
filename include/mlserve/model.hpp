@@ -1,0 +1,18 @@
+#pragma once
+#include <onnxruntime_cxx_api.h>
+#include <vector>
+
+namespace mlserve {
+class Model {
+public:
+  explicit Model(const char *path);
+  std::vector<float> run(std::vector<float> &input);
+  void warmup();
+  static const char *runtime_version();
+
+private:
+  // Destruction is reverse declaration order: session must die before environment.
+  Ort::Env environment_{ORT_LOGGING_LEVEL_WARNING, "mlserve"};
+  Ort::Session session_{nullptr};
+};
+} // namespace mlserve

@@ -1,0 +1,20 @@
+name: Phase verification
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare pretrained model and PyTorch references
+        run: docker compose --profile tools run --build --rm prepare
+      - name: Release correctness
+        run: docker compose --profile tools run --build --rm test
+      - name: Address and undefined-behavior sanitizers
+        run: docker compose --profile tools run --build --rm sanitize
+      - name: Preserve failure diagnostics
+        if: failure()
+        run: docker compose logs --no-color
+

@@ -41,9 +41,10 @@ localhost lab service, not a public hardened deployment.
 
 Linux x86-64 Docker is the supported Phase 1 environment. The host has no C++ build
 tools on PATH. CMake pins source downloads by SHA256; ORT uses a versioned official
-CPU release with SHA256 verification. Python model tools use separately pinned
-dependencies. Mutable OS/base-image tags and transitive Python dependencies are
-documented reproducibility limits unless frozen in the preparation evidence.
+CPU release with SHA256 verification. Python model tools use a complete version
+snapshot in tools/prepare-requirements.lock. Base-image digests are pinned; apt
+package repositories and wheel hashes are not fully frozen, so bit-for-bit builds
+are not promised. Preparation and build environments are recorded in the evidence.
 Use unit tests for input/ordering logic and integration tests against real inference.
 Sanitizers check our code; prebuilt ORT itself is not sanitizer-instrumented.
 

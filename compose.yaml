@@ -1,0 +1,46 @@
+name: mlinference
+services:
+  prepare:
+    build:
+      context: .
+      dockerfile: Dockerfile.prepare
+    profiles: [tools]
+    volumes:
+      - ./models/generated:/models
+    mem_limit: 2500m
+    cpus: 2
+  server:
+    build:
+      context: .
+      target: runtime
+    ports:
+      - "127.0.0.1:8081:8081"
+    volumes:
+      - ./models/generated:/models:ro
+    mem_limit: 1500m
+    cpus: 2
+    stop_grace_period: 5s
+  test:
+    build:
+      context: .
+      target: test
+    profiles: [tools]
+    volumes:
+      - ./models/generated:/models:ro
+      - ./docs/verification:/evidence
+    mem_limit: 1500m
+    cpus: 2
+  sanitize:
+    build:
+      context: .
+      target: test
+      args:
+        SANITIZE: "ON"
+    profiles: [tools]
+    volumes:
+      - ./models/generated:/models:ro
+    environment:
+      ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+      UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+    mem_limit: 1500m
+    cpus: 2
