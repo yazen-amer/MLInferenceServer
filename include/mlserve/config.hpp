@@ -9,6 +9,10 @@ struct Config {
   int microbenchmark = 0;
   int warmup = 10;
   std::string input;
+  int http_handlers = 8;
+  int inference_workers = 2;
+  int queue_capacity = 8;
+  bool serial = false;
 };
 Config parse_config(int argc, const char *const *argv);
 } // namespace mlserve

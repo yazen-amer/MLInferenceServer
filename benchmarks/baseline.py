@@ -102,7 +102,7 @@ def http_trial(args, fixture):
     expected.frombytes((args.models / fixture.name.replace('input-', 'expected-')).read_bytes())
     top = max(range(1000), key=lambda i: expected[i])
     with tempfile.TemporaryFile() as log:
-        process = start(args.binary, args.models, port, log)
+        process = start(args.binary, args.models, port, log, ("--mode", "serial"))
         sampler = MemorySampler(process.pid)
         connection = http.client.HTTPConnection('127.0.0.1', port, timeout=15)
         records = []

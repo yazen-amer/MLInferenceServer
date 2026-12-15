@@ -37,9 +37,9 @@ def request(port, method, path, body=None, content_type='application/octet-strea
         connection.close()
 
 
-def start(binary, models, port, log):
+def start(binary, models, port, log, extra=()):
     process = subprocess.Popen([str(binary), '--model', str(models / 'resnet18.onnx'),
-                                '--port', str(port)], stdout=log, stderr=log)
+                                '--port', str(port), *extra], stdout=log, stderr=log)
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:
         if process.poll() is not None:
@@ -112,14 +112,16 @@ class Integration(unittest.TestCase):
             for prediction, index in zip(body['predictions'], indices):
                 self.assertAlmostEqual(prediction['logit'], expected[index], delta=1e-3)
             self.assertEqual(body['batch_size'], 1)
-            self.assertIsNone(body['timings_us']['application_queue_wait'])
+            self.assertGreaterEqual(body['timings_us']['application_queue_wait'], 0)
             self.assertGreater(body['timings_us']['engine'], 0)
 
     def test_health_and_model_metadata(self):
         self.assertEqual(request(self.port, 'GET', '/healthz')[0], 200)
         status, body = request(self.port, 'GET', '/v1/model')
         self.assertEqual(status, 200)
-        self.assertEqual(body['http_handlers'], 1)
+        self.assertEqual(body['http_handlers'], 8)
+        self.assertEqual(body['inference_workers'], 2)
+        self.assertEqual(body['mode'], 'queued')
         self.assertEqual(body['input']['shape'], [1, 3, 224, 224])
         self.assertEqual(body['intra_op_threads'], 1)
 

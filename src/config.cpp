@@ -33,12 +33,24 @@ Config parse_config(int argc, const char *const *argv) {
       config.warmup = number(value, 0, 10000);
     else if (option == "--input")
       config.input = value;
-    else
+    else if (option == "--http-handlers")
+      config.http_handlers = number(value, 1, 32);
+    else if (option == "--inference-workers")
+      config.inference_workers = number(value, 1, 8);
+    else if (option == "--queue-capacity")
+      config.queue_capacity = number(value, 1, 64);
+    else if (option == "--mode") {
+      if (value != "serial" && value != "queued")
+        throw std::invalid_argument("mode must be serial or queued");
+      config.serial = value == "serial";
+    } else
       throw std::invalid_argument("unknown option: " + std::string(option));
   }
   if (config.model.empty() || config.host.empty() ||
       (config.microbenchmark > 0 && config.input.empty()))
     throw std::invalid_argument("--model required; microbenchmark also needs --input");
+  if (config.serial)
+    config.http_handlers = 1;
   return config;
 }
 } // namespace mlserve
