@@ -94,6 +94,8 @@ def main():
         assert hashlib.sha256((args.models/name).read_bytes()).hexdigest()==digest
     evidence={'phase':2,'scope':'same Linux container loopback, fixed closed-loop client counts; no image preprocessing',
         'git_revision':os.environ.get('GIT_REVISION','unrecorded'),'platform':platform.platform(),
+        'cpuinfo':Path('/proc/cpuinfo').read_text(),'meminfo':Path('/proc/meminfo').read_text(),
+        'harness_sha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         'model_manifest':manifest,'cpu_max':Path('/sys/fs/cgroup/cpu.max').read_text(),
         'memory_max':Path('/sys/fs/cgroup/memory.max').read_text(),'warmup_requests':16,
         'limitations':['client/server share two-vCPU quota','80 samples per case make p99 descriptive only',
