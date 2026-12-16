@@ -8,6 +8,14 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
 
+def p95(values):
+    values = sorted(values)
+    position = (len(values)-1)*.95
+    low = int(position)
+    high = min(low+1, len(values)-1)
+    return values[low] + (values[high]-values[low])*(position-low)
+
+
 def main():
     root = Path(__file__).parent / 'results'
     data = json.loads((root / 'phase-2.json').read_text(encoding='utf-8'))
@@ -15,8 +23,8 @@ def main():
         'Same binary/model, batch one, ORT intra-op one; three rotated trials per configuration.',
         '16 HTTP warmups then 80 mixed-fixture requests per case. Client/server share two vCPUs',
         'and 1500 MiB. P99 describes these small samples; it is not an SLO. All trials follow.', '',
-        '| Mode | Workers | Clients | Trial | Success RPS | Latency p50/p95/p99 ms | Queue p95 ms | CPU % | Peak RSS MiB | Failures |',
-        '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |']
+        '| Mode | Workers | Clients | Trial | Success RPS | Latency p50/p95/p99 ms | Queue p95 ms | Engine p95 ms | CPU % | Peak RSS MiB | Failures |',
+        '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |']
     configs = [('serial', 1, 1), ('queued', 1, 1), ('queued', 1, 4),
                ('queued', 2, 4), ('queued', 2, 8)]
     labels = ['Serial C1', 'W1 C1', 'W1 C4', 'W2 C4', 'W2 C8']
@@ -32,8 +40,10 @@ def main():
             latency = '/'.join(f"{r['latency_us'][p]/1000:.2f}" for p in ('p50', 'p95', 'p99'))
             wait = f"{r['queue_wait_us']['p95']/1000:.2f}" if r['queue_wait_us'] else 'N/A'
             memory = r['memory']['peak_sampled_rss_kib']/1024
+            engine = p95([sample['timings_us']['engine'] for sample in r['records']
+                          if sample['success']])/1000
             lines.append(f"| {r['mode']} | {r['workers']} | {r['clients']} | {r['trial']} | "
-                f"{r['successful_rps']:.2f} | {latency} | {wait} | "
+                f"{r['successful_rps']:.2f} | {latency} | {wait} | {engine:.2f} | "
                 f"{r['server_cpu_percent_one_core']:.1f} | {memory:.1f} | {r['failures']} |")
     ax.set(xticks=range(5), xticklabels=labels, ylabel='Successful requests / second',
            title='All three warm trials; dots = observations, line = median', ylim=(0, None))
