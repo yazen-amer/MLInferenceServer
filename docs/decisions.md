@@ -1,5 +1,21 @@
 # Architectural decisions
 
+## Phase 2 — Own tasks and bound application concurrency
+
+Use a fixed executor with an owning vector/promise per task, a mutex-protected bounded FIFO,
+and predicate-based condition-variable waits. Move tasks out of the queue before Run; never hold
+the queue mutex across inference. One shared CPU session avoids duplicating model weights;
+each request has independent buffers, tensors, RunOptions and outputs. A session-per-worker
+alternative increases memory/model initialization. This choice is specific to the CPU provider.
+
+Keep a separate fixed HTTP pool because waiting on a future still occupies a handler. Queue
+capacity bounds waiting tasks, not transport connections or total RSS. Reject application-full
+with 503/Retry-After; transport overflow can instead close connections. Close rejects new work,
+drains accepted work and joins threads, but does not add a process signal/drain protocol.
+Preserve serial mode for same-binary comparisons. No batching or deadline policy is included.
+
+Earlier decisions describe Phase 1 unless superseded here.
+
 ## 001: One C++ process with ONNX Runtime CPU
 
 The server owns validation, eventual queueing/batching, response association and

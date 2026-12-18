@@ -1,7 +1,8 @@
 # Project state
 
-Phase 1 approved and completed December 14, 2026 (America/New_York).
-Do not begin Phase 2 without explicit user approval.
+Phase 1 completed December 14, 2026. Phase 2 approved December 15, 2026 (America/New_York)
+by the request to continue both projects. Phase 2 is implemented; see its verification report
+and raw concurrency measurements. Stop before Phase 3 until separately approved.
 
 This project is independent of MLTaskScheduler. Do not change that repository, its
 services, or its roadmap. New Compose project: mlinference; host port 127.0.0.1:8081.
@@ -18,8 +19,8 @@ Do not invent performance gains, commit dates, or implementation claims.
 Approved architecture: C++20, ONNX Runtime CPU, cpp-httplib, nlohmann/json,
 CMake/Ninja, GoogleTest, Python preparation and benchmarks, Linux Docker builds.
 Phase 1 is serial batch-one inference with one model loaded and warmed once.
-No inference execution pool, application queue, batching, reload, or advanced
-deadline/shutdown protocol until their respective phases.
+Phase 2 adds a bounded owning-task FIFO, fixed execution pool and concurrent HTTP handlers.
+No batching, reload, or advanced deadline/shutdown protocol until their respective phases.
 
 Repository: https://github.com/yazen-amer/MLInferenceServer (private), main tracks origin/main.
 
@@ -67,13 +68,21 @@ Main code: src/model.cpp (ORT/lifetimes), input.cpp (validation/top-k), http_ser
 Tools: prepare_model.py, integration.py, example_client.py, runtime_smoke.py.
 Benchmark script is standard-library-only Python inside the Linux test image.
 
-Known limits: no application queue, custom executor, batching, model reload, compute
-deadline, durable retry, cancellation, or graceful draining. Transport timeouts are
-not inference deadlines. Health endpoints share the handler. Pre-handler waiting is
+Known limits: no batching, model reload, compute
+deadline, durable retry, cancellation, or process-level graceful draining. Executor cleanup
+drains accepted tasks, but process termination can abort work. Transport timeouts are
+not inference deadlines. Health endpoints share the handlers. Pre-handler waiting is
 unobserved. Generated RGB patterns check numerical consistency, not dataset accuracy.
 Native Windows C++ builds and production readiness are not claimed. Timing is laptop/VM
 baseline evidence with uncontrolled host/thermal variation and few p99 tail samples.
 
-Next phase, only after approval: fixed HTTP/execution concurrency, bounded application
-FIFO, explicit per-request ownership/completion, queue-wait instrumentation, race tests.
-Do not silently enable multiple concurrent Run calls against shared mutable buffers.
+Phase 2 source milestone 9ca436a passed local Release and GitHub CI Release/ASan/UBSan/runtime.
+TSan could not start on this local runtime (unexpected memory mapping), so no TSan pass is claimed.
+Read docs/verification/phase-2.md and docs/lessons/phase-2.md plus separate answers.
+Raw samples and all-trial table: benchmarks/results/phase-2.json and phase-2-summary.md.
+Finalized December 17: all 15 performance cases/1,200 requests succeeded. At C4, W1/W2 median
+RPS was 17.94/33.01; W2 C8 median was 30.24 with a higher p95 latency than C4. These warm local
+two-vCPU shared-client measurements are not service SLOs or general speedup guarantees.
+Main new code: executor.hpp/executor.cpp, executor_tests.cpp and tools/test_concurrency.py.
+Default queued mode: H8/W2/Q8; serial mode retained. Batch size stays one.
+Next phase only after approval: Phase 3 dynamic batching per the roadmap. Stop here.

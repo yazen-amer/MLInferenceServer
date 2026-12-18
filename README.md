@@ -3,10 +3,10 @@
 A C++ CPU inference server built incrementally to study serving overhead,
 concurrency, batching, memory ownership, and performance measurement.
 
-**Phase 1 is implemented and verified.** It runs pretrained ResNet-18 through ONNX Runtime,
-with one HTTP handler and batch size one. No custom execution pool or dynamic
-batching is implemented yet. 'High performance' is the project's objective, not
-an already demonstrated comparison with another server.
+**Phases 1 and 2 are implemented and verified.** It runs pretrained ResNet-18 through ONNX Runtime
+CPU with eight HTTP handlers, two inference workers and a bounded FIFO of eight waiting tasks.
+Every request still has batch size one. Serial mode remains available for controlled comparisons.
+Performance measurements describe this local setup; they do not establish superiority over another server.
 
 ## Start locally
 
@@ -74,10 +74,30 @@ and 1500 MiB memory limit shared with the Python client.
 ## Current limits
 
 Linux x86-64 is the verified deployment target. No native Windows build is claimed.
-One handler means health/readiness can wait behind an inference request or an idle
-keep-alive connection (bounded by its timeout). Transport pending connections are
+Health/readiness can wait when all HTTP handlers are occupied, including handlers waiting
+for inference. Transport pending connections are
 limited to 16 and overflow can close a connection. Pre-handler waiting is not timed
 by the server's response fields. There is no durable queue, crash retry, running
 request deadline, model reload, or graceful draining protocol yet. Stopping the
 process can abort requests. The model runtime is a prebuilt, uninstrumented library.
 This is a localhost development service, not an authenticated public deployment.
+
+## Phase 2
+
+The application queue rejects new tasks with HTTP 503 and `Retry-After: 1` when full.
+Transport overflow is a separate limit and may close a connection. FIFO dequeue does not
+promise FIFO completion. Each task owns its input and promise; the model session is shared.
+`timings_us.application_queue_wait` measures enqueue to worker dequeue, excluding transport waiting.
+`execution_window` uses one process's steady clock to inspect overlapping model calls.
+
+CLI options: `--mode serial|queued`, `--http-handlers 1..32`, `--inference-workers 1..8`,
+`--queue-capacity 1..64`. Defaults are queued/8/2/8. Serial mode forces one handler and skips
+the application executor. ONNX Runtime intra-op threads remain one; no dynamic batching is present.
+
+```powershell
+docker compose --profile tools run --rm test python3 benchmarks/concurrency.py --output /evidence/phase-2-repeat.json
+```
+
+Run performance work by itself after builds/tests. See [Phase 2 verification](docs/verification/phase-2.md),
+[all measurements](benchmarks/results/phase-2-summary.md), [the study guide](docs/lessons/phase-2.md),
+and [separate answers](docs/lessons/phase-2-answers.md). Phase 3 has not started.

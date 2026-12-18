@@ -1,4 +1,42 @@
-# Phase 1 architecture and API contract
+# Architecture and API contract
+
+## Phase 2 current behavior
+
+```mermaid
+flowchart LR
+    C[Clients] --> T[Transport pending connections: 16]
+    T --> H[HTTP handlers: 8]
+    H --> V[Validate and own input]
+    V --> Q[Application FIFO: 8 waiting tasks]
+    Q --> W[Inference workers: 2]
+    W --> M[Shared CPU model session]
+    M --> P[Task promise: logits or exception]
+    P --> F[Matching handler future]
+    F --> R[HTTP response]
+    Q -->|full| E[503 and Retry-After]
+```
+
+Queued mode is now the default: eight fixed transport handlers, two fixed inference workers,
+eight waiting tasks. The handler validates input, moves an owned float vector into a Task,
+and waits on its future. A worker pops under the queue mutex, releases that mutex, calls the
+shared CPU model session with request-local input/output objects, then fulfills the promise.
+Exceptions propagate through the future. Explicit queue-full/closing rejection becomes 503.
+The error handler preserves explicit error bodies. Keep transport overflow separate from application rejection.
+
+The executor closes admission atomically, drains accepted tasks and joins threads. Its lifetime
+outlasts the HTTP server's handlers. This does not implement a production signal/drain protocol;
+external process termination can still abort work. No deadlines or batching are implemented.
+The queue bounds waiting task count, not all request buffers or process RSS.
+
+`application_queue_wait` is enqueue-to-dequeue time; serial mode returns null. `timings_us.engine`
+measures the runner call. Execution window start/end values use a shared in-process steady
+clock and provide evidence of concurrent calls, not proof of simultaneous CPU instructions.
+Read [the lesson](lessons/phase-2.md) for the ownership and lifecycle trace.
+
+## Phase 1 baseline contract (historical serial behavior)
+
+The tensor shape, binary validation and model ownership below still apply. References to one
+handler and no application pool describe `--mode serial`; queued-mode changes above supersede them.
 
 ```mermaid
 sequenceDiagram

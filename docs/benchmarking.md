@@ -1,5 +1,11 @@
 # Initial baseline protocol
 
+Phase 2 adds `benchmarks/concurrency.py`: three rotated trials of five same-binary
+serial/queued worker/client configurations, 16 warmups and 80 requests per case.
+See [all Phase 2 trials](../benchmarks/results/phase-2-summary.md) and
+[scope/verification](verification/phase-2.md). The protocol below remains the historical
+serial baseline; `baseline.py` explicitly selects serial mode to keep it reproducible.
+
 Phase 1 establishes a repeatable starting point, not a performance improvement.
 No model reload per request, sleep simulation, Debug build, or deliberately disabled
 runtime optimization is used to create a weak comparator.
