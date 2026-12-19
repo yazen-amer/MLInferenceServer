@@ -21,14 +21,32 @@ void json(httplib::Response &response, int status, const nlohmann::json &body) {
 bool serve(Model &model, const Config &config) {
   std::unique_ptr<Executor> executor;
   if (!config.serial)
-    executor = std::make_unique<Executor>(static_cast<std::size_t>(config.inference_workers),
-                                          static_cast<std::size_t>(config.queue_capacity),
-                                          [&model](auto &input) { return model.run(input); });
+    executor = std::make_unique<Executor>(
+        static_cast<std::size_t>(config.inference_workers),
+        static_cast<std::size_t>(config.queue_capacity),
+        Executor::BatchRunner([&model](Executor::Batch &inputs) {
+          std::vector<float> packed;
+          packed.reserve(inputs.size() * input_elements);
+          for (const auto &input : inputs)
+            packed.insert(packed.end(), input.begin(), input.end());
+          auto output = model.run_batch(packed, inputs.size());
+          Executor::Batch rows;
+          for (std::size_t i = 0; i < inputs.size(); ++i) {
+            const auto begin = output.begin() +
+                               static_cast<std::ptrdiff_t>(i * output_elements);
+            rows.emplace_back(
+                begin, begin + static_cast<std::ptrdiff_t>(output_elements));
+          }
+          return rows;
+        }),
+        static_cast<std::size_t>(config.max_batch_size),
+        std::chrono::milliseconds(config.batch_delay_ms));
   httplib::Server server;
   // Transport and inference queues are separate, finite admission boundaries.
   server.new_task_queue = [&config] {
-    return new httplib::ThreadPool(static_cast<std::size_t>(config.http_handlers),
-                                   static_cast<std::size_t>(config.http_handlers), 16);
+    return new httplib::ThreadPool(
+        static_cast<std::size_t>(config.http_handlers),
+        static_cast<std::size_t>(config.http_handlers), 16);
   };
   server.set_payload_max_length(input_bytes);
   server.set_read_timeout(5);
@@ -39,10 +57,12 @@ bool serve(Model &model, const Config &config) {
     if (response.body.empty())
       json(response, response.status, {{"error", "HTTP request rejected"}});
   });
-  server.Get("/healthz",
-             [](const auto &, auto &response) { json(response, 200, {{"status", "alive"}}); });
-  server.Get("/readyz",
-             [](const auto &, auto &response) { json(response, 200, {{"status", "ready"}}); });
+  server.Get("/healthz", [](const auto &, auto &response) {
+    json(response, 200, {{"status", "alive"}});
+  });
+  server.Get("/readyz", [](const auto &, auto &response) {
+    json(response, 200, {{"status", "ready"}});
+  });
   server.Get("/v1/model", [&config](const auto &, auto &response) {
     json(response, 200,
          {{"input",
@@ -61,13 +81,18 @@ bool serve(Model &model, const Config &config) {
           {"graph_execution", "sequential"},
           {"graph_optimization", "all"},
           {"batch_size", 1},
-          {"phase", 2}});
+          {"max_batch_size", config.max_batch_size},
+          {"batch_delay_ms", config.batch_delay_ms},
+          {"phase", 3}});
   });
-  server.Post("/v1/models/resnet18/infer", [&model, &executor](const auto &request,
-                                                               auto &response) {
+  server.Post("/v1/models/resnet18/infer", [&model,
+                                            &executor](const auto &request,
+                                                       auto &response) {
     const auto start = Clock::now();
-    if (request.get_header_value("Content-Type") != "application/octet-stream") {
-      json(response, 415, {{"error", "Content-Type must be application/octet-stream"}});
+    if (request.get_header_value("Content-Type") !=
+        "application/octet-stream") {
+      json(response, 415,
+           {{"error", "Content-Type must be application/octet-stream"}});
       return;
     }
     try {
@@ -76,6 +101,7 @@ bool serve(Model &model, const Config &config) {
       std::vector<float> logits;
       double queue_wait = 0, engine = 0;
       std::int64_t start_ns = 0, end_ns = 0;
+      std::size_t execution_batch_size = 1, batch_index = 0;
       if (executor) {
         auto execution = executor->submit(std::move(input)).get();
         logits = std::move(execution.logits);
@@ -83,14 +109,17 @@ bool serve(Model &model, const Config &config) {
         engine = execution.engine_us;
         start_ns = execution.start_ns;
         end_ns = execution.end_ns;
+        execution_batch_size = execution.batch_size;
+        batch_index = execution.batch_index;
       } else {
         logits = model.run(input);
         const auto finished = Clock::now();
         engine = micros(validated, finished);
-        start_ns =
-            std::chrono::duration_cast<std::chrono::nanoseconds>(validated.time_since_epoch())
-                .count();
-        end_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(finished.time_since_epoch())
+        start_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                       validated.time_since_epoch())
+                       .count();
+        end_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                     finished.time_since_epoch())
                      .count();
       }
       const auto inferred = Clock::now();
@@ -99,17 +128,21 @@ bool serve(Model &model, const Config &config) {
         predictions.push_back({{"class_id", index}, {"logit", logits[index]}});
       }
       const auto completed = Clock::now();
-      json(response, 200,
-           {{"predictions", predictions},
-            {"batch_size", 1},
-            {"execution_window", {{"start_steady_ns", start_ns}, {"end_steady_ns", end_ns}}},
-            {"timings_us",
-             {{"validation", micros(start, validated)},
-              {"engine", engine},
-              {"postprocess", micros(inferred, completed)},
-              {"handler_before_serialization", micros(start, completed)},
-              {"application_queue_wait",
-               executor ? nlohmann::json(queue_wait) : nlohmann::json(nullptr)}}}});
+      json(
+          response, 200,
+          {{"predictions", predictions},
+           {"batch_size", 1},
+           {"execution_batch_size", execution_batch_size},
+           {"batch_index", batch_index},
+           {"execution_window",
+            {{"start_steady_ns", start_ns}, {"end_steady_ns", end_ns}}},
+           {"timings_us",
+            {{"validation", micros(start, validated)},
+             {"engine", engine},
+             {"postprocess", micros(inferred, completed)},
+             {"handler_before_serialization", micros(start, completed)},
+             {"application_queue_wait", executor ? nlohmann::json(queue_wait)
+                                                 : nlohmann::json(nullptr)}}}});
     } catch (const AdmissionRejected &error) {
       response.set_header("Retry-After", "1");
       json(response, 503, {{"error", error.what()}});
@@ -121,7 +154,8 @@ bool serve(Model &model, const Config &config) {
     }
   });
   std::cerr << "ready host=" << config.host << " port=" << config.port
-            << " runtime=" << Model::runtime_version() << " handlers=" << config.http_handlers
+            << " runtime=" << Model::runtime_version()
+            << " handlers=" << config.http_handlers
             << " workers=" << (config.serial ? 0 : config.inference_workers)
             << " batch=1 intra_op=1\n";
   return server.listen(config.host, config.port);

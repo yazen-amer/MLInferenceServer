@@ -20,6 +20,8 @@ from baseline import MemorySampler, cpu_seconds, summary
 def run(args, mode, workers, clients):
     port=free_port()
     options=('--mode',mode,'--http-handlers','8','--inference-workers',str(workers),'--queue-capacity','8')
+    options += ('--max-batch-size',str(getattr(args,'max_batch_size',1)),
+                '--batch-delay-ms',str(getattr(args,'batch_delay_ms',0)))
     payloads=[(args.models/f'input-{i}.bin').read_bytes() for i in range(4)]
     expected=[]
     for i in range(4):
@@ -30,9 +32,11 @@ def run(args, mode, workers, clients):
         sampler=MemorySampler(process.pid)
         try:
             metadata=request(port,'GET','/v1/model')[1]
-            for i in range(16):
+            def warm(i):
                 if request(port,'POST','/v1/models/resnet18/infer',payloads[i%4])[0]!=200:
                     raise RuntimeError('warmup failed')
+            with ThreadPoolExecutor(max_workers=getattr(args,'warmup_clients',1)) as pool:
+                list(pool.map(warm, range(16)))
             gate=Barrier(clients)
             def send(client):
                 records=[]
@@ -50,7 +54,8 @@ def run(args, mode, workers, clients):
                             body=json.loads(raw)
                             record.update(status=response.status,success=response.status==200 and
                                 [p['class_id'] for p in body.get('predictions',[])]==expected[index%4],
-                                timings_us=body.get('timings_us'),execution_window=body.get('execution_window'))
+                                timings_us=body.get('timings_us'),execution_window=body.get('execution_window'),
+                                execution_batch_size=body.get('execution_batch_size',1),batch_index=body.get('batch_index',0))
                         except Exception as error:
                             record.update(success=False,error=str(error),latency_us=(time.perf_counter_ns()-begin)/1000)
                             connection.close()

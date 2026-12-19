@@ -53,3 +53,6 @@ set_tests_properties(core http_integration PROPERTIES TIMEOUT 120)
 add_test(NAME concurrency COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/test_concurrency.py"
     --binary $<TARGET_FILE:mlserve> --models /models)
 set_tests_properties(executor concurrency PROPERTIES TIMEOUT 120)
+add_test(NAME batching COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/test_batching.py"
+    --binary $<TARGET_FILE:mlserve> --models /models)
+set_tests_properties(batching PROPERTIES TIMEOUT 180)

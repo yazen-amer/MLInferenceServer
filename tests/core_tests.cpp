@@ -15,12 +15,13 @@ TEST(Input, CopiesUnalignedBodyIntoOwnedFloats) {
 }
 TEST(Input, RejectsWrongByteCount) {
   EXPECT_THROW(mlserve::decode_input(""), std::invalid_argument);
-  EXPECT_THROW(mlserve::decode_input(std::string(mlserve::input_bytes - 1, '\0')),
-               std::invalid_argument);
+  EXPECT_THROW(
+      mlserve::decode_input(std::string(mlserve::input_bytes - 1, '\0')),
+      std::invalid_argument);
 }
 TEST(Input, RejectsNaNAndInfinity) {
-  for (const float invalid :
-       {std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity()}) {
+  for (const float invalid : {std::numeric_limits<float>::quiet_NaN(),
+                              std::numeric_limits<float>::infinity()}) {
     std::string body(mlserve::input_bytes, '\0');
     std::memcpy(body.data(), &invalid, sizeof(invalid));
     EXPECT_THROW(mlserve::decode_input(body), std::invalid_argument);
@@ -28,13 +29,15 @@ TEST(Input, RejectsNaNAndInfinity) {
 }
 TEST(Output, SortsTiesByIndexAndPreservesInput) {
   const std::vector<float> logits{1, 3, 3, -1};
-  EXPECT_EQ(mlserve::top_indices(logits, 3), (std::vector<std::size_t>{1, 2, 0}));
+  EXPECT_EQ(mlserve::top_indices(logits, 3),
+            (std::vector<std::size_t>{1, 2, 0}));
   EXPECT_EQ(logits, (std::vector<float>{1, 3, 3, -1}));
 }
 TEST(Output, RejectsInvalidLogitsAndK) {
   EXPECT_THROW(mlserve::top_indices({1}, 2), std::invalid_argument);
-  EXPECT_THROW(mlserve::top_indices({std::numeric_limits<float>::quiet_NaN()}, 1),
-               std::invalid_argument);
+  EXPECT_THROW(
+      mlserve::top_indices({std::numeric_limits<float>::quiet_NaN()}, 1),
+      std::invalid_argument);
 }
 TEST(Config, ParsesExplicitSettings) {
   const char *args[] = {"mlserve", "--model", "model.onnx", "--port", "8081"};

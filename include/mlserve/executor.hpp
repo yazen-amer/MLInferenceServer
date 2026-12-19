@@ -18,6 +18,8 @@ struct Execution {
   double engine_us;
   std::int64_t start_ns;
   std::int64_t end_ns;
+  std::size_t batch_size = 1;
+  std::size_t batch_index = 0;
 };
 class AdmissionRejected : public std::runtime_error {
 public:
@@ -27,12 +29,17 @@ public:
 class Executor {
 public:
   using Runner = std::function<std::vector<float>(std::vector<float> &)>;
+  using Batch = std::vector<std::vector<float>>;
+  using BatchRunner = std::function<Batch(Batch &)>;
   Executor(std::size_t workers, std::size_t capacity, Runner runner);
+  Executor(std::size_t workers, std::size_t capacity, BatchRunner runner,
+           std::size_t max_batch_size, std::chrono::milliseconds delay);
   ~Executor();
   Executor(const Executor &) = delete;
   Executor &operator=(const Executor &) = delete;
   std::future<Execution> submit(std::vector<float> input);
-  void close(); // reject new work, drain accepted tasks, join; not an HTTP stop API
+  void
+  close(); // reject new work, drain accepted tasks, join; not an HTTP stop API
 private:
   struct Task {
     std::vector<float> input;
@@ -41,7 +48,9 @@ private:
   };
   void work();
   std::size_t capacity_;
-  Runner runner_;
+  BatchRunner runner_;
+  std::size_t max_batch_size_;
+  std::chrono::milliseconds delay_;
   std::mutex mutex_;
   std::condition_variable available_;
   std::deque<std::unique_ptr<Task>> queue_;

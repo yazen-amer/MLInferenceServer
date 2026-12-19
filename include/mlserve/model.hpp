@@ -7,11 +7,14 @@ class Model {
 public:
   explicit Model(const char *path);
   std::vector<float> run(std::vector<float> &input);
+  std::vector<float> run_batch(std::vector<float> &input,
+                               std::size_t batch_size);
   void warmup();
   static const char *runtime_version();
 
 private:
-  // Destruction is reverse declaration order: session must die before environment.
+  // Destruction is reverse declaration order: session must die before
+  // environment.
   Ort::Env environment_{ORT_LOGGING_LEVEL_WARNING, "mlserve"};
   Ort::Session session_{nullptr};
 };

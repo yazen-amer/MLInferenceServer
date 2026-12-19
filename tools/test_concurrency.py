@@ -13,7 +13,8 @@ class Concurrency(unittest.TestCase):
     def test_parallel_model_results_and_overlap(self):
         with tempfile.TemporaryFile() as log:
             port = free_port()
-            process = start(ARGS.binary, ARGS.models, port, log)
+            process = start(ARGS.binary, ARGS.models, port, log,
+                            ('--max-batch-size','1','--batch-delay-ms','0'))
             try:
                 def send(index):
                     fixture = index % 4

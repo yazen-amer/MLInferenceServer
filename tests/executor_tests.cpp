@@ -39,7 +39,8 @@ TEST(Executor, ExecutesOutsideMutexAndKeepsResultsAssociated) {
   });
   auto a = pool.submit({11});
   auto b = pool.submit({22});
-  // A mutex held across Runner would deadlock this barrier. CTest has an outer timeout.
+  // A mutex held across Runner would deadlock this barrier. CTest has an outer
+  // timeout.
   EXPECT_EQ(a.get().logits[0], 11);
   EXPECT_EQ(b.get().logits[0], 22);
 }
@@ -86,6 +87,69 @@ TEST(Executor, DestructorDrainsQueuedRequests) {
   EXPECT_EQ(future.get().logits[0], 4);
 }
 TEST(Executor, RejectsInvalidConfiguration) {
-  EXPECT_THROW((Executor(0, 1, [](auto &x) { return x; })), std::invalid_argument);
-  EXPECT_THROW((Executor(1, 0, [](auto &x) { return x; })), std::invalid_argument);
+  EXPECT_THROW((Executor(0, 1, [](auto &x) { return x; })),
+               std::invalid_argument);
+  EXPECT_THROW((Executor(1, 0, [](auto &x) { return x; })),
+               std::invalid_argument);
+}
+
+TEST(Batching, FullBatchHasAssociatedRowsAndSharedWindow) {
+  std::promise<void> entered;
+  Executor pool(1, 8, Executor::BatchRunner([&](auto &inputs) {
+                  entered.set_value();
+                  return inputs;
+                }),
+                4, std::chrono::milliseconds(100));
+  std::vector<std::future<Execution>> futures;
+  for (int i = 0; i < 4; ++i)
+    futures.push_back(pool.submit({static_cast<float>(i)}));
+  entered.get_future().wait();
+  pool.close();
+  std::int64_t start = 0;
+  for (std::size_t i = 0; i < futures.size(); ++i) {
+    auto result = futures[i].get();
+    EXPECT_EQ(result.logits[0], i);
+    EXPECT_EQ(result.batch_size, 4);
+    EXPECT_EQ(result.batch_index, i);
+    if (i == 0)
+      start = result.start_ns;
+    EXPECT_EQ(result.start_ns, start);
+  }
+}
+TEST(Batching, PartialBatchFlushesAndCloseDrainsRemainder) {
+  Executor pool(1, 8,
+                Executor::BatchRunner([](auto &inputs) { return inputs; }), 4,
+                std::chrono::milliseconds(1));
+  auto sparse = pool.submit({5});
+  EXPECT_EQ(sparse.get().batch_size,
+            1); // must complete without waiting for more arrivals
+  auto a = pool.submit({7});
+  auto b = pool.submit({8});
+  pool.close();
+  EXPECT_EQ(a.get().logits[0], 7);
+  EXPECT_EQ(b.get().logits[0], 8);
+}
+TEST(Batching, FailureFansOutAndFollowingBatchStillRuns) {
+  Executor pool(1, 8, Executor::BatchRunner([](auto &inputs) {
+                  if (inputs[0][0] < 0)
+                    throw std::runtime_error("batch failed");
+                  return inputs;
+                }),
+                2, std::chrono::milliseconds(100));
+  auto a = pool.submit({-1});
+  auto b = pool.submit({2});
+  EXPECT_THROW(a.get(), std::runtime_error);
+  EXPECT_THROW(b.get(), std::runtime_error);
+  auto good = pool.submit({9});
+  pool.close();
+  EXPECT_EQ(good.get().logits[0], 9);
+}
+TEST(Batching, RejectsOutputCountMismatchForWholeBatch) {
+  Executor pool(1, 8,
+                Executor::BatchRunner([](auto &) { return Executor::Batch{}; }),
+                2, std::chrono::milliseconds(100));
+  auto a = pool.submit({1});
+  auto b = pool.submit({2});
+  EXPECT_THROW(a.get(), std::runtime_error);
+  EXPECT_THROW(b.get(), std::runtime_error);
 }

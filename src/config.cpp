@@ -7,9 +7,10 @@ namespace mlserve {
 namespace {
 int number(std::string_view text, int minimum, int maximum) {
   int value = 0;
-  const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
-  if (error != std::errc{} || end != text.data() + text.size() || value < minimum ||
-      value > maximum)
+  const auto [end, error] =
+      std::from_chars(text.data(), text.data() + text.size(), value);
+  if (error != std::errc{} || end != text.data() + text.size() ||
+      value < minimum || value > maximum)
     throw std::invalid_argument("numeric option out of range");
   return value;
 }
@@ -39,6 +40,12 @@ Config parse_config(int argc, const char *const *argv) {
       config.inference_workers = number(value, 1, 8);
     else if (option == "--queue-capacity")
       config.queue_capacity = number(value, 1, 64);
+    else if (option == "--max-batch-size")
+      config.max_batch_size = number(value, 1, 8);
+    else if (option == "--batch-delay-ms")
+      config.batch_delay_ms = number(value, 0, 100);
+    else if (option == "--micro-batch-size")
+      config.micro_batch_size = number(value, 1, 8);
     else if (option == "--mode") {
       if (value != "serial" && value != "queued")
         throw std::invalid_argument("mode must be serial or queued");
@@ -48,9 +55,13 @@ Config parse_config(int argc, const char *const *argv) {
   }
   if (config.model.empty() || config.host.empty() ||
       (config.microbenchmark > 0 && config.input.empty()))
-    throw std::invalid_argument("--model required; microbenchmark also needs --input");
-  if (config.serial)
+    throw std::invalid_argument(
+        "--model required; microbenchmark also needs --input");
+  if (config.serial) {
     config.http_handlers = 1;
+    config.max_batch_size = 1;
+    config.batch_delay_ms = 0;
+  }
   return config;
 }
 } // namespace mlserve

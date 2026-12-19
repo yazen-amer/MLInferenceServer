@@ -14,27 +14,39 @@ int microbenchmark(mlserve::Model &model, const mlserve::Config &config) {
   std::ifstream file(config.input, std::ios::binary);
   if (!file)
     throw std::invalid_argument("cannot open input file");
-  const std::string body{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
-  auto input = mlserve::decode_input(body);
+  const std::string body{std::istreambuf_iterator<char>(file),
+                         std::istreambuf_iterator<char>()};
+  const auto n = static_cast<std::size_t>(config.micro_batch_size);
+  if (body.size() != mlserve::input_bytes * n)
+    throw std::invalid_argument("invalid batch input bytes");
+  std::vector<float> input;
+  input.reserve(n * mlserve::input_elements);
+  for (std::size_t i = 0; i < n; ++i) {
+    auto row = mlserve::decode_input(
+        body.substr(i * mlserve::input_bytes, mlserve::input_bytes));
+    input.insert(input.end(), row.begin(), row.end());
+  }
   for (int i = 0; i < config.warmup; ++i)
-    (void)model.run(input);
+    (void)model.run_batch(input, n);
   std::vector<double> samples;
   samples.reserve(static_cast<std::size_t>(config.microbenchmark));
   std::vector<float> logits;
   for (int i = 0; i < config.microbenchmark; ++i) {
     const auto start = std::chrono::steady_clock::now();
-    logits = model.run(input);
+    logits = model.run_batch(input, n);
     const auto end = std::chrono::steady_clock::now();
-    samples.push_back(std::chrono::duration<double, std::micro>(end - start).count());
+    samples.push_back(
+        std::chrono::duration<double, std::micro>(end - start).count());
   }
-  // This is a direct-call measurement, not HTTP latency or a CPU kernel-only timer.
+  // This is a direct-call measurement, not HTTP latency or a CPU kernel-only
+  // timer.
   std::cout << nlohmann::json({{"mode", "direct_model_call"},
                                {"samples_us", samples},
                                {"last_logits", logits},
                                {"runtime", mlserve::Model::runtime_version()},
                                {"warmup", config.warmup},
                                {"startup_warmup", 3},
-                               {"batch_size", 1},
+                               {"batch_size", n},
                                {"intra_op_threads", 1}})
                    .dump()
             << '\n';
