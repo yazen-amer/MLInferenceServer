@@ -66,10 +66,16 @@ void Executor::work() {
         return;
       // Oldest enqueue is the deadline anchor. Busy workers do not reset this
       // budget.
-      const auto deadline = queue_.front()->enqueued + delay_;
-      available_.wait_until(lock, deadline, [this] {
-        return closing_ || queue_.size() >= max_batch_size_;
-      });
+      while (!closing_ && !queue_.empty() && queue_.size() < max_batch_size_) {
+        const auto deadline = queue_.front()->enqueued + delay_;
+        if (Clock::now() >= deadline)
+          break;
+        available_.wait_until(lock, deadline, [this] {
+          return closing_ || queue_.size() >= max_batch_size_;
+        });
+        // A peer can consume the front rows: recheck the surviving oldest
+        // deadline.
+      }
       if (queue_.empty())
         continue; // another worker may have consumed the pending rows
       const auto count = std::min(max_batch_size_, queue_.size());

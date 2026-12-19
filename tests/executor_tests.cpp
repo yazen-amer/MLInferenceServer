@@ -94,17 +94,24 @@ TEST(Executor, RejectsInvalidConfiguration) {
 }
 
 TEST(Batching, FullBatchHasAssociatedRowsAndSharedWindow) {
-  std::promise<void> entered;
+  std::promise<void> entered, release;
+  auto gate = release.get_future().share();
   Executor pool(1, 8, Executor::BatchRunner([&](auto &inputs) {
-                  entered.set_value();
+                  if (inputs[0][0] == -99) {
+                    entered.set_value();
+                    gate.wait();
+                  }
                   return inputs;
                 }),
                 4, std::chrono::milliseconds(100));
+  auto primer = pool.submit({-99});
+  entered.get_future().wait();
   std::vector<std::future<Execution>> futures;
   for (int i = 0; i < 4; ++i)
     futures.push_back(pool.submit({static_cast<float>(i)}));
-  entered.get_future().wait();
+  release.set_value();
   pool.close();
+  EXPECT_EQ(primer.get().logits[0], -99);
   std::int64_t start = 0;
   for (std::size_t i = 0; i < futures.size(); ++i) {
     auto result = futures[i].get();
@@ -130,14 +137,24 @@ TEST(Batching, PartialBatchFlushesAndCloseDrainsRemainder) {
   EXPECT_EQ(b.get().logits[0], 8);
 }
 TEST(Batching, FailureFansOutAndFollowingBatchStillRuns) {
-  Executor pool(1, 8, Executor::BatchRunner([](auto &inputs) {
-                  if (inputs[0][0] < 0)
+  std::promise<void> entered, release;
+  auto gate = release.get_future().share();
+  Executor pool(1, 8, Executor::BatchRunner([&](auto &inputs) {
+                  if (inputs[0][0] == -99) {
+                    entered.set_value();
+                    gate.wait();
+                  }
+                  if (inputs[0][0] == -1)
                     throw std::runtime_error("batch failed");
                   return inputs;
                 }),
                 2, std::chrono::milliseconds(100));
+  auto primer = pool.submit({-99});
+  entered.get_future().wait();
   auto a = pool.submit({-1});
   auto b = pool.submit({2});
+  release.set_value();
+  EXPECT_EQ(primer.get().logits[0], -99);
   EXPECT_THROW(a.get(), std::runtime_error);
   EXPECT_THROW(b.get(), std::runtime_error);
   auto good = pool.submit({9});
