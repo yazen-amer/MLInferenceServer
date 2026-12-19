@@ -1,5 +1,20 @@
 # Architecture and API contract
 
+## Phase 3 extension
+
+The public tensor contract remains one image. The executor selects up to Bmax queued tasks using
+the oldest enqueue timestamp plus the configured formation delay. Workers recheck the front after
+peers dequeue; all selection occurs under the queue mutex and all packing/Run/splitting outside it.
+The HTTP batch runner packs compatible rows, calls Model::run_batch once, validates `[N,1000]`
+and splits output into independent owned rows. A shared failure completes each affected promise
+with that exception. Close wakes formation waits and flushes partial work.
+
+`batch_size` stays 1 per request; `execution_batch_size` and `batch_index` identify actual grouping.
+`engine` and execution windows are shared batch-runner measurements, including pack/split overhead.
+Queue time includes capacity and formation waiting. Maximum delay is not a request deadline.
+Defaults remain Bmax=1/delay=0 following the CPU measurements; batching is explicitly configurable.
+See [the Phase 3 trace](lessons/phase-3.md). The Phase 2 sections below still describe batch-one mode.
+
 ## Phase 2 current behavior
 
 ```mermaid

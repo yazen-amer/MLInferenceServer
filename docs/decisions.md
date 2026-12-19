@@ -1,5 +1,19 @@
 # Architectural decisions
 
+## Phase 3 — Bound formation and preserve individual ownership
+
+Group only this fixed model's identical per-image shape/dtype/layout. Use the original enqueue
+time as the formation deadline, rechecking the front after peer dequeue. Never restart old budgets
+on new arrivals, pad missing requests or hold the queue lock during packing/Run. Partial batches
+and close flushing prevent sparse traffic from waiting for a permanently missing full batch.
+Keep individual promises and split rows in dequeue order. A model-call failure affects its whole
+batch; requests receive exceptions and later batches can run. Queue capacity remains a request count.
+
+Use one contiguous packed tensor and copy output rows for straightforward lifetimes. Extra copies
+and activation memory are explicit costs; reusable buffers belong to Phase 4. Keep batch-one/no-delay
+as the default because the matched W1 CPU study did not establish a throughput gain. Explicit CLI
+flags enable batching; GPU/other-model/other-traffic conclusions are unsupported by this experiment.
+
 ## Phase 2 — Own tasks and bound application concurrency
 
 Use a fixed executor with an owning vector/promise per task, a mutex-protected bounded FIFO,

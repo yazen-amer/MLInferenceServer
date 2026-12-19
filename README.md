@@ -3,7 +3,7 @@
 A C++ CPU inference server built incrementally to study serving overhead,
 concurrency, batching, memory ownership, and performance measurement.
 
-**Phases 1 and 2 are implemented and verified.** It runs pretrained ResNet-18 through ONNX Runtime
+**Phases 1–3 are implemented and verified.** It runs pretrained ResNet-18 through ONNX Runtime
 CPU with eight HTTP handlers, two inference workers and a bounded FIFO of eight waiting tasks.
 Every request still has batch size one. Serial mode remains available for controlled comparisons.
 Performance measurements describe this local setup; they do not establish superiority over another server.
@@ -92,7 +92,8 @@ promise FIFO completion. Each task owns its input and promise; the model session
 
 CLI options: `--mode serial|queued`, `--http-handlers 1..32`, `--inference-workers 1..8`,
 `--queue-capacity 1..64`. Defaults are queued/8/2/8. Serial mode forces one handler and skips
-the application executor. ONNX Runtime intra-op threads remain one; no dynamic batching is present.
+the application executor. ONNX Runtime intra-op threads remain one. Phase 2 comparisons explicitly
+select maximum batch size one; the dynamic batching extension is described below.
 
 ```powershell
 docker compose --profile tools run --rm test python3 benchmarks/concurrency.py --output /evidence/phase-2-repeat.json
@@ -100,4 +101,27 @@ docker compose --profile tools run --rm test python3 benchmarks/concurrency.py -
 
 Run performance work by itself after builds/tests. See [Phase 2 verification](docs/verification/phase-2.md),
 [all measurements](benchmarks/results/phase-2-summary.md), [the study guide](docs/lessons/phase-2.md),
-and [separate answers](docs/lessons/phase-2-answers.md). Phase 3 has not started.
+and [separate answers](docs/lessons/phase-2-answers.md).
+
+## Dynamic batching (Phase 3)
+
+The worker can combine compatible requests into one real `[N,3,224,224]` model call and return
+each output row to its own caller. Configure `--max-batch-size 1..8` and `--batch-delay-ms 0..100`.
+Partial batches execute after the oldest request's formation budget expires. This delay does not
+bound transport waiting, busy-worker queueing or computation. Every HTTP request still contains
+one image and returns `batch_size:1`; `execution_batch_size` and `batch_index` describe its grouping.
+
+Default serving keeps Bmax=1/delay=0. The local CPU study did not establish a batching throughput
+gain, so batching is opt-in. To try Bmax=4 with a 2 ms formation budget:
+
+```powershell
+docker compose stop server
+docker compose run --rm --service-ports server --model /models/resnet18.onnx --host 0.0.0.0 --port 8081 --max-batch-size 4 --batch-delay-ms 2
+```
+
+Use concurrent clients to observe batching. One closed-loop client only produces size-one batches.
+The queue bounds requests; batch packing and runtime activations consume additional memory.
+
+[Study guide](docs/lessons/phase-3.md) · [Separate answers](docs/lessons/phase-3-answers.md) ·
+[All measurements and chart](benchmarks/results/phase-3-summary.md) · [Verification](docs/verification/phase-3.md).
+Phase 4 has not started.

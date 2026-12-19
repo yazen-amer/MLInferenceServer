@@ -1,5 +1,21 @@
 # Initial baseline protocol
 
+Phase 3 uses `benchmarks/batching.py`, holding W1/H8/Q8 fixed across seven Bmax/delay/client
+configurations, three rotated trials each. Sixteen concurrent warmups exercise batch shapes before
+80 measured requests per case. Record actual unique model-call histograms rather than assuming
+maximum batch size was achieved. The shared-client two-vCPU/1500-MiB quota and small p99 samples
+limit interpretation. See [all observations](../benchmarks/results/phase-3-summary.md).
+
+```powershell
+$phaseRevision = git rev-parse HEAD
+docker compose --profile tools run --rm -e "GIT_REVISION=$phaseRevision" -v "${PWD}/benchmarks/results:/results" test python3 benchmarks/batching.py --output /results/new-batching-study.json
+```
+
+Finish builds/tests first and run benchmarks separately from scheduler work. Existing filenames
+are rejected. The report renderer `summarize_batching.py` uses optional Matplotlib; it is not a
+runtime dependency. B1 keeps the same new packing/splitting path as larger batches, isolating
+batch formation/grouping within one implementation. Historical baseline scripts remain separate.
+
 Phase 2 adds `benchmarks/concurrency.py`: three rotated trials of five same-binary
 serial/queued worker/client configurations, 16 warmups and 80 requests per case.
 See [all Phase 2 trials](../benchmarks/results/phase-2-summary.md) and

@@ -1,8 +1,8 @@
 # Project state
 
-Phase 1 completed December 14, 2026. Phase 2 approved December 15, 2026 (America/New_York)
-by the request to continue both projects. Phase 2 is implemented; see its verification report
-and raw concurrency measurements. Stop before Phase 3 until separately approved.
+Phases 1–3 are implemented. Phase 3 was approved December 19, 2026 alongside scheduler Phase 6.
+Stop before Phase 4 until separately approved. Read the current Phase 3 section at the end;
+Phase 1/2 measurements below are retained as historical context, not current configuration claims.
 
 This project is independent of MLTaskScheduler. Do not change that repository, its
 services, or its roadmap. New Compose project: mlinference; host port 127.0.0.1:8081.
@@ -20,11 +20,12 @@ Approved architecture: C++20, ONNX Runtime CPU, cpp-httplib, nlohmann/json,
 CMake/Ninja, GoogleTest, Python preparation and benchmarks, Linux Docker builds.
 Phase 1 is serial batch-one inference with one model loaded and warmed once.
 Phase 2 adds a bounded owning-task FIFO, fixed execution pool and concurrent HTTP handlers.
-No batching, reload, or advanced deadline/shutdown protocol until their respective phases.
+Phase 3 adds real dynamic batching with individual request promises and partial batches.
+No reload or advanced deadline/shutdown protocol until their respective phases.
 
 Repository: https://github.com/yazen-amer/MLInferenceServer (private), main tracks origin/main.
 
-## Implemented and verified
+## Phase 1 historical evidence
 
 - Pretrained torchvision ResNet-18 IMAGENET1K_V1 exported with current torch.export-based
   ONNX exporter. Dynamic batch graph, but Phase 1 API/engine run only B=1. CPU only.
@@ -68,7 +69,7 @@ Main code: src/model.cpp (ORT/lifetimes), input.cpp (validation/top-k), http_ser
 Tools: prepare_model.py, integration.py, example_client.py, runtime_smoke.py.
 Benchmark script is standard-library-only Python inside the Linux test image.
 
-Known limits: no batching, model reload, compute
+Known limits: no model reload, compute
 deadline, durable retry, cancellation, or process-level graceful draining. Executor cleanup
 drains accepted tasks, but process termination can abort work. Transport timeouts are
 not inference deadlines. Health endpoints share the handlers. Pre-handler waiting is
@@ -84,5 +85,44 @@ Finalized December 17: all 15 performance cases/1,200 requests succeeded. At C4,
 RPS was 17.94/33.01; W2 C8 median was 30.24 with a higher p95 latency than C4. These warm local
 two-vCPU shared-client measurements are not service SLOs or general speedup guarantees.
 Main new code: executor.hpp/executor.cpp, executor_tests.cpp and tools/test_concurrency.py.
-Default queued mode: H8/W2/Q8; serial mode retained. Batch size stays one.
-Next phase only after approval: Phase 3 dynamic batching per the roadmap. Stop here.
+Default queued mode: H8/W2/Q8; serial mode retained. Each HTTP request is still one image.
+
+## Phase 3 current implementation and evidence
+
+Sources: ff3e9fc implementation; fe635e3 deadline recheck/gated tests; 3462899 default selection,
+configuration bounds and renderer. Local fe635e3 CTest: five groups / 26 cases passed in 25.76s.
+Dynamic N=2/4/8 checked 14,000 logits; max absolute error 7.271766662597656e-6, unchanged tolerance.
+Final default/parser revision adds one core case. Read docs/verification/phase-3.md for final CI.
+
+Model::run_batch packs [N,3,224,224], checks [N,1000] finite output and returns copied logits.
+The worker groups up to Bmax FIFO tasks under the mutex, releases it, packs/runs/splits output,
+then publishes row i only to promise i. A failed call fails the entire batch; later batches continue.
+The oldest enqueue anchors formation delay; recheck after peer dequeue without restarting budgets.
+Partial batches execute on expiry or close. Capacity remains a count of waiting requests.
+
+HTTP batch_size remains 1; execution_batch_size/batch_index describe actual grouping. Engine and
+execution-window timings are shared batch-runner elapsed time, including packing/splitting. Do not
+sum duplicate per-request windows as separate calls. Queue wait includes formation and capacity.
+Formation delay is not an end-to-end deadline; a busy worker can delay tasks much longer.
+
+Batch study: 21 cases / three rotated repetitions per configuration; all 1,680 requests succeeded.
+W1/H8/Q8 fixed, ORT intra-op=1, closed-loop C1/C8, concurrent warmups, shared 2vCPU/1500MiB quota.
+At C8 median RPS: B1/0ms 18.11, B4/0ms 18.05, B4/2ms 17.61, B4/10ms 17.44, B8/2ms 17.56.
+No batching throughput gain was established. All latency/fill/CPU/RSS/regressions remain in
+benchmarks/results/phase-3.json and phase-3-summary.md. Bmax=1/delay=0 remains the default;
+explicit --max-batch-size 1..8 / --batch-delay-ms 0..100 enables batching. Serial forces B1/0ms.
+
+The measured fe635e3 binary explicitly sets all batch options. Later default selection leaves the
+measured path unchanged. Do not present historical phases as controlled cross-date comparisons.
+Small local p99 values are descriptive. Extra input/output copies and activation memory remain;
+queue length does not bound RSS. Native Windows C++/GPU/arbitrary-model batching are not verified.
+
+Read docs/lessons/phase-3.md and phase-3-answers.md. Main files: executor.hpp/executor.cpp,
+http_server.cpp, model.cpp, config.cpp, executor_tests.cpp, tools/test_batching.py and
+benchmarks/batching.py. Generated models/tensors remain ignored; prepare service regenerates them.
+The deployment remains a local stateless CPU service with no public auth, durable retries,
+request cancellation, hard compute deadlines or model reload. Prior TSan limitation remains.
+
+Next gate, only after approval: Phase 4 model readiness/lifecycle, reusable-buffer ownership,
+controlled reload/drain and allocation/peak-memory verification. Do not start later deadline or
+profiling phases. Teach back why formation delay is not a whole-request deadline.

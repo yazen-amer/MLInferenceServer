@@ -1,0 +1,138 @@
+Internal ctest changing into directory: /work/build
+UpdateCTestConfiguration  from :/work/build/DartConfiguration.tcl
+UpdateCTestConfiguration  from :/work/build/DartConfiguration.tcl
+Test project /work/build
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 1
+    Start 1: core
+
+1: Test command: /work/build/core_tests
+1: Working Directory: /work/build
+1: Test timeout computed to be: 120
+1: Running main() from /work/build/_deps/gtest-src/googletest/src/gtest_main.cc
+1: [==========] Running 7 tests from 3 test suites.
+1: [----------] Global test environment set-up.
+1: [----------] 3 tests from Input
+1: [ RUN      ] Input.CopiesUnalignedBodyIntoOwnedFloats
+1: [       OK ] Input.CopiesUnalignedBodyIntoOwnedFloats (49 ms)
+1: [ RUN      ] Input.RejectsWrongByteCount
+1: [       OK ] Input.RejectsWrongByteCount (8 ms)
+1: [ RUN      ] Input.RejectsNaNAndInfinity
+1: [       OK ] Input.RejectsNaNAndInfinity (8 ms)
+1: [----------] 3 tests from Input (67 ms total)
+1: 
+1: [----------] 2 tests from Output
+1: [ RUN      ] Output.SortsTiesByIndexAndPreservesInput
+1: [       OK ] Output.SortsTiesByIndexAndPreservesInput (0 ms)
+1: [ RUN      ] Output.RejectsInvalidLogitsAndK
+1: [       OK ] Output.RejectsInvalidLogitsAndK (1 ms)
+1: [----------] 2 tests from Output (1 ms total)
+1: 
+1: [----------] 2 tests from Config
+1: [ RUN      ] Config.ParsesExplicitSettings
+1: [       OK ] Config.ParsesExplicitSettings (0 ms)
+1: [ RUN      ] Config.RejectsMissingModelUnknownAndInvalidNumbers
+1: [       OK ] Config.RejectsMissingModelUnknownAndInvalidNumbers (0 ms)
+1: [----------] 2 tests from Config (0 ms total)
+1: 
+1: [----------] Global test environment tear-down
+1: [==========] 7 tests from 3 test suites ran. (70 ms total)
+1: [  PASSED  ] 7 tests.
+1/5 Test #1: core .............................   Passed    0.12 sec
+test 2
+    Start 2: executor
+
+2: Test command: /work/build/executor_tests
+2: Working Directory: /work/build
+2: Test timeout computed to be: 120
+2: Running main() from /work/build/_deps/gtest-src/googletest/src/gtest_main.cc
+2: [==========] Running 10 tests from 2 test suites.
+2: [----------] Global test environment set-up.
+2: [----------] 6 tests from Executor
+2: [ RUN      ] Executor.BoundedQueueFIFOAndDrain
+2: [       OK ] Executor.BoundedQueueFIFOAndDrain (8 ms)
+2: [ RUN      ] Executor.ExecutesOutsideMutexAndKeepsResultsAssociated
+2: [       OK ] Executor.ExecutesOutsideMutexAndKeepsResultsAssociated (1 ms)
+2: [ RUN      ] Executor.ExceptionsReachOnlyTheirRequestAndWorkerContinues
+2: [       OK ] Executor.ExceptionsReachOnlyTheirRequestAndWorkerContinues (0 ms)
+2: [ RUN      ] Executor.ConcurrentSubmitAndCloseResolveEveryAcceptedFuture
+2: [       OK ] Executor.ConcurrentSubmitAndCloseResolveEveryAcceptedFuture (2 ms)
+2: [ RUN      ] Executor.DestructorDrainsQueuedRequests
+2: [       OK ] Executor.DestructorDrainsQueuedRequests (0 ms)
+2: [ RUN      ] Executor.RejectsInvalidConfiguration
+2: [       OK ] Executor.RejectsInvalidConfiguration (0 ms)
+2: [----------] 6 tests from Executor (14 ms total)
+2: 
+2: [----------] 4 tests from Batching
+2: [ RUN      ] Batching.FullBatchHasAssociatedRowsAndSharedWindow
+2: [       OK ] Batching.FullBatchHasAssociatedRowsAndSharedWindow (101 ms)
+2: [ RUN      ] Batching.PartialBatchFlushesAndCloseDrainsRemainder
+2: [       OK ] Batching.PartialBatchFlushesAndCloseDrainsRemainder (1 ms)
+2: [ RUN      ] Batching.FailureFansOutAndFollowingBatchStillRuns
+2: [       OK ] Batching.FailureFansOutAndFollowingBatchStillRuns (101 ms)
+2: [ RUN      ] Batching.RejectsOutputCountMismatchForWholeBatch
+2: [       OK ] Batching.RejectsOutputCountMismatchForWholeBatch (0 ms)
+2: [----------] 4 tests from Batching (204 ms total)
+2: 
+2: [----------] Global test environment tear-down
+2: [==========] 10 tests from 2 test suites ran. (219 ms total)
+2: [  PASSED  ] 10 tests.
+2/5 Test #2: executor .........................   Passed    0.26 sec
+test 3
+    Start 3: http_integration
+
+3: Test command: /usr/bin/python3 "/work/tools/integration.py" "--binary" "/work/build/mlserve" "--models" "/models"
+3: Working Directory: /work/build
+3: Test timeout computed to be: 120
+3: test_all_logits_match_pytorch_for_four_inputs (__main__.Integration.test_all_logits_match_pytorch_for_four_inputs) ... ok
+3: test_bad_models_fail_before_listening (__main__.Integration.test_bad_models_fail_before_listening) ... ok
+3: test_health_and_model_metadata (__main__.Integration.test_health_and_model_metadata) ... ok
+3: test_http_predictions_and_repeated_requests (__main__.Integration.test_http_predictions_and_repeated_requests) ... ok
+3: test_invalid_bodies_and_content_type (__main__.Integration.test_invalid_bodies_and_content_type) ... ok
+3: 
+3: ----------------------------------------------------------------------
+3: Ran 5 tests in 12.361s
+3: 
+3: OK
+3: ready host=127.0.0.1 port=41359 runtime=1.32.0 handlers=8 workers=2 batch=1 intra_op=1
+3/5 Test #3: http_integration .................   Passed   14.09 sec
+test 4
+    Start 4: concurrency
+
+4: Test command: /usr/bin/python3 "/work/tools/test_concurrency.py" "--binary" "/work/build/mlserve" "--models" "/models"
+4: Working Directory: /work/build
+4: Test timeout computed to be: 120
+4: test_parallel_model_results_and_overlap (__main__.Concurrency.test_parallel_model_results_and_overlap) ... ok
+4: test_serial_compatibility_and_queue_admission (__main__.Concurrency.test_serial_compatibility_and_queue_admission) ... ok
+4: 
+4: ----------------------------------------------------------------------
+4: Ran 2 tests in 4.607s
+4: 
+4: OK
+4: Observed 23 overlapping model-call pairs; all 24 results matched
+4/5 Test #4: concurrency ......................   Passed    4.96 sec
+test 5
+    Start 5: batching
+
+5: Test command: /usr/bin/python3 "/work/tools/test_batching.py" "--binary" "/work/build/mlserve" "--models" "/models"
+5: Working Directory: /work/build
+5: Test timeout computed to be: 180
+5: ..
+5: ----------------------------------------------------------------------
+5: Ran 2 tests in 6.066s
+5: 
+5: OK
+5: {"batch_size": 2, "logits_checked": 2000, "max_abs_error": 7.271766662597656e-06}
+5: {"batch_size": 4, "logits_checked": 4000, "max_abs_error": 7.271766662597656e-06}
+5: {"batch_size": 8, "logits_checked": 8000, "max_abs_error": 7.271766662597656e-06}
+5: {"http_execution_batch_sizes": [4, 4, 3, 3, 4, 3, 4]}
+5/5 Test #5: batching .........................   Passed    6.23 sec
+
+100% tests passed, 0 tests failed out of 5
+
+Total Test time (real) =  25.76 sec
