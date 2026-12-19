@@ -45,6 +45,19 @@ TEST(Config, ParsesExplicitSettings) {
   EXPECT_EQ(config.model, "model.onnx");
   EXPECT_EQ(config.port, 8081);
 }
+TEST(Config, BatchBoundsAndSerialCompatibility) {
+  const char *size[] = {"mlserve", "--model", "m", "--max-batch-size", "9"};
+  const char *delay[] = {"mlserve", "--model", "m", "--batch-delay-ms", "101"};
+  EXPECT_THROW(mlserve::parse_config(5, size), std::invalid_argument);
+  EXPECT_THROW(mlserve::parse_config(5, delay), std::invalid_argument);
+  const char *serial[] = {
+      "mlserve", "--model",          "m",  "--max-batch-size",
+      "4",       "--batch-delay-ms", "10", "--mode",
+      "serial"};
+  const auto config = mlserve::parse_config(9, serial);
+  EXPECT_EQ(config.max_batch_size, 1);
+  EXPECT_EQ(config.batch_delay_ms, 0);
+}
 TEST(Config, RejectsMissingModelUnknownAndInvalidNumbers) {
   const char *missing[] = {"mlserve"};
   const char *port[] = {"mlserve", "--model", "m", "--port", "12junk"};
