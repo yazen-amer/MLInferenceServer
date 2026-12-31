@@ -16,6 +16,9 @@ struct Config {
   int max_batch_size = 1;
   int batch_delay_ms = 0;
   int micro_batch_size = 1;
+  bool reuse_buffers = true;
+  int drain_timeout_ms = 5000;
+  std::string admin_token; // MLSERVE_ADMIN_TOKEN only; never a CLI argument or response
 };
 Config parse_config(int argc, const char *const *argv);
 } // namespace mlserve

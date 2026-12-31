@@ -7,9 +7,10 @@ class Model {
 public:
   explicit Model(const char *path);
   std::vector<float> run(std::vector<float> &input);
-  std::vector<float> run_batch(std::vector<float> &input,
-                               std::size_t batch_size);
-  void warmup();
+  std::vector<float> run_batch(std::vector<float> &input, std::size_t batch_size);
+  void warmup(std::size_t batch_size = 1);
+  void run_batch_into(std::vector<float> &input, std::size_t batch_size,
+                      std::vector<float> &output);
   static const char *runtime_version();
 
 private:

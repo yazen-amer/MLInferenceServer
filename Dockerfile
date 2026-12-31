@@ -1,7 +1,7 @@
 FROM ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 AS build
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    g++ cmake ninja-build curl ca-certificates python3 clang-format \
+    g++ cmake ninja-build curl ca-certificates python3 clang-format libssl-dev \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /work
 COPY dependencies.json tools/fetch_ort.py ./
@@ -21,7 +21,7 @@ COPY benchmarks ./benchmarks
 CMD ["ctest", "--test-dir", "build", "--output-on-failure"]
 
 FROM ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 AS runtime
-RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 ca-certificates \
+RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 ca-certificates libssl3t64 \
     && rm -rf /var/lib/apt/lists/* && useradd --uid 10001 --create-home app
 COPY --from=build /opt/onnxruntime/lib /opt/onnxruntime/lib
 COPY --from=build /opt/onnxruntime/LICENSE /opt/onnxruntime/ThirdPartyNotices.txt /usr/share/doc/onnxruntime/

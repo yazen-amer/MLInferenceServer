@@ -37,9 +37,9 @@ def request(port, method, path, body=None, content_type='application/octet-strea
         connection.close()
 
 
-def start(binary, models, port, log, extra=()):
+def start(binary, models, port, log, extra=(), env=None):
     process = subprocess.Popen([str(binary), '--model', str(models / 'resnet18.onnx'),
-                                '--port', str(port), *extra], stdout=log, stderr=log)
+                                '--port', str(port), *extra], stdout=log, stderr=log, env=env)
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:
         if process.poll() is not None:

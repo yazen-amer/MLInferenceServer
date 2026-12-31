@@ -22,6 +22,8 @@ def run(args, mode, workers, clients):
     options=('--mode',mode,'--http-handlers','8','--inference-workers',str(workers),'--queue-capacity','8')
     options += ('--max-batch-size',str(getattr(args,'max_batch_size',1)),
                 '--batch-delay-ms',str(getattr(args,'batch_delay_ms',0)))
+    # Keep earlier phase harnesses on their original allocation baseline.
+    options += ('--reuse-buffers',str(int(getattr(args,'reuse_buffers',False))))
     payloads=[(args.models/f'input-{i}.bin').read_bytes() for i in range(4)]
     expected=[]
     for i in range(4):
@@ -37,6 +39,7 @@ def run(args, mode, workers, clients):
                     raise RuntimeError('warmup failed')
             with ThreadPoolExecutor(max_workers=getattr(args,'warmup_clients',1)) as pool:
                 list(pool.map(warm, range(16)))
+            workspace_before=request(port,'GET','/v1/model')[1]['workspace_stats']
             gate=Barrier(clients)
             def send(client):
                 records=[]
@@ -68,6 +71,7 @@ def run(args, mode, workers, clients):
                 records=[r for group in pool.map(send,range(clients)) for r in group]
             elapsed=time.perf_counter()-begin
             cpu=cpu_seconds(process.pid)-cpu_start;client_cpu=time.process_time()-client_cpu
+            workspace_after=request(port,'GET','/v1/model')[1]['workspace_stats']
         finally:
             memory=sampler.finish()
             process.terminate();process.wait(timeout=15)
@@ -81,7 +85,8 @@ def run(args, mode, workers, clients):
         'wall_seconds':elapsed,'successful_rps':len(good)/elapsed,'failures':len(records)-len(good),
         'latency_us':summary([r['latency_us'] for r in good]),'queue_wait_us':summary(waits),
         'server_cpu_percent_one_core':100*cpu/elapsed,'client_cpu_seconds':client_cpu,
-        'memory':memory,'overlapping_model_call_pairs':overlap,'log':logs}
+        'memory':memory,'workspace_before':workspace_before,'workspace_after':workspace_after,
+        'overlapping_model_call_pairs':overlap,'log':logs}
 
 
 def main():
