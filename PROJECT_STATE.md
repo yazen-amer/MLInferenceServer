@@ -1,7 +1,7 @@
 # Project state
 
-Phases 1–3 are implemented. Phase 3 was approved December 19, 2026 alongside scheduler Phase 6.
-Stop before Phase 4 until separately approved. Read the current Phase 3 section at the end;
+Phases 1–4 are implemented. Phase 4 was approved December 30, 2026 alongside scheduler Phase 7.
+Stop before Phase 5 until separately approved. Read the current Phase 4 section at the end;
 Phase 1/2 measurements below are retained as historical context, not current configuration claims.
 
 This project is independent of MLTaskScheduler. Do not change that repository, its
@@ -21,9 +21,10 @@ CMake/Ninja, GoogleTest, Python preparation and benchmarks, Linux Docker builds.
 Phase 1 is serial batch-one inference with one model loaded and warmed once.
 Phase 2 adds a bounded owning-task FIFO, fixed execution pool and concurrent HTTP handlers.
 Phase 3 adds real dynamic batching with individual request promises and partial batches.
-No reload or advanced deadline/shutdown protocol until their respective phases.
+Phase 4 adds quiescent reload/reusable workspaces; advanced deadlines and signal shutdown remain future work.
 
-Repository: https://github.com/yazen-amer/MLInferenceServer (private), main tracks origin/main.
+Repository: https://github.com/yazen-amer/MLInferenceServer (public when checked December 30), main tracks origin/main.
+It was initially private; this session did not change repository visibility.
 
 ## Phase 1 historical evidence
 
@@ -126,3 +127,31 @@ request cancellation, hard compute deadlines or model reload. Prior TSan limitat
 Next gate, only after approval: Phase 4 model readiness/lifecycle, reusable-buffer ownership,
 controlled reload/drain and allocation/peak-memory verification. Do not start later deadline or
 profiling phases. Teach back why formation delay is not a whole-request deadline.
+
+## Phase 4 current contract
+
+As of December 30, 2026, source 9625acf adds Lifecycle RAII admission leases,
+ready/draining/drained/loading states, environment-gated empty-body admin controls,
+quiescent candidate load/validation/warmup/swap, failure rollback and generation tags.
+Startup/reload warm B=1 and configured maximum when greater than one. Reuse buffers
+is default true; old phase harnesses explicitly select false. Capacity counters are
+per-worker vector growth, not process allocations. Model rows remain copied/owned.
+
+CI run 52888349521 passed Release, ASan/UBSan and minimal runtime: 35 cases in seven
+CTest groups. OpenSSL Crypto is a new build/runtime dependency; HTTP remains plaintext
+localhost development. TSan's earlier unexpected-mapping limitation remains unresolved.
+No running deadlines, load cancellation or signal-driven graceful shutdown were added.
+See docs/lifecycle.md and docs/verification/phase-4.md. Phase 5 is not authorized yet.
+
+Combined study PDF is local in the scheduler's ignored output/pdf directory.
+Both repositories were public when checked December 30; keep the combined edition
+local and preserve source access boundaries if either repository changes visibility.
+
+Phase 4 repeated-workspace trials: 960/960 correct timed requests on the initial
+GitHub runner, and another 960/960 in the extended study. Reuse removes additional
+vector capacity growth after warmup; mixed small throughput differences are not a
+speedup claim. Extended study run 52890481916 completed 32 reloads and 264 post-reload
+status/generation checks, but sampled RSS peaked at 1109.73 MiB and did not establish
+a low steady-state bound. Document this operational limit; process rollout under a
+strict memory budget is preferable until native allocator behavior is profiled.
+Raw results and all-trial tables are under benchmarks/results/phase-4*.

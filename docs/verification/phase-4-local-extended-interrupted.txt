@@ -1,0 +1,4 @@
+ Container mlinference-test-run-3b5259cdc1e6 Creating 
+ Container mlinference-test-run-3b5259cdc1e6 Created 
+time="2026-12-30T21:52:26-05:00" level=error msg="error waiting for container: unexpected EOF"
+

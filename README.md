@@ -2,7 +2,7 @@
 
 A C++ inference server for studying what happens between sending an inference request and getting a prediction back. The main focus so far has been concurrency, queueing and batching rather than implementing a model runtime from scratch.
 
-It serves pretrained ResNet-18 on the CPU using ONNX Runtime. The model is loaded once when the server starts. The server takes preprocessed tensors, not image files.
+It serves pretrained ResNet-18 on the CPU using ONNX Runtime. The model is loaded and warmed at startup, with an optional controlled reload. The server takes preprocessed tensors, not image files.
 
 ## Running it
 
@@ -39,8 +39,8 @@ A full application queue returns HTTP 503 with `Retry-After: 1`. The separate tr
 | Endpoint | Description |
 | --- | --- |
 | GET /healthz | HTTP health check |
-| GET /readyz | Model loaded and startup warmup completed |
-| GET /v1/model | Model input contract and settings |
+| GET /readyz | 200 while admission is ready; 503 while draining or loading |
+| GET /v1/model | Contract, settings, lifecycle, generation and workspace counters |
 | POST /v1/models/resnet18/infer | Top five class IDs, logits and timings |
 
 Input: little-endian float32, NCHW shape `[1,3,224,224]` (602112 bytes), with content type `application/octet-stream`. RGB values are scaled to [0,1], then normalized with mean [0.485, 0.456, 0.406] and standard deviation [0.229, 0.224, 0.225]. See [example_client.py](tools/example_client.py) and the [full input contract](docs/architecture.md).
@@ -77,12 +77,12 @@ docker compose --profile tools run --build --rm sanitize
 docker compose --profile tools run --rm test python3 benchmarks/concurrency.py --output /evidence/phase-2-repeat.json
 ```
 
-Run performance experiments separately from builds and tests. CI passed Release, ASan/UBSan and minimal-runtime checks with 27 individual cases across five CTest groups. Model output is compared against independently generated PyTorch reference logits.
+Run performance experiments separately from builds and tests. Phase 4 CI passed Release, ASan/UBSan and minimal-runtime checks with 35 individual cases across seven CTest groups. Model output is compared against independently generated PyTorch reference logits.
 
 - [Serial baseline](benchmarks/results/phase-1-summary.md)
 - [Concurrency measurements](benchmarks/results/phase-2-summary.md)
 - [Benchmark method](docs/benchmarking.md)
-- [Latest verification](docs/verification/phase-3.md)
+- [Latest verification](docs/verification/phase-4.md)
 
 ## Main source files
 
@@ -95,6 +95,23 @@ The major configuration flags are `--mode serial|queued`, `--http-handlers`, `--
 
 ## What's missing
 
-Only one CPU model is supported. Requests waiting before an HTTP handler starts aren't included in server timing fields. There are no running-request deadlines, model reload or graceful process shutdown yet. This is meant for local use rather than a public authenticated service. Next areas to explore are buffer reuse, lifecycle management and profiling.
+Only one CPU model is supported. Requests waiting before an HTTP handler starts aren't included in server timing fields. There are no running-request deadlines or graceful signal-driven shutdown yet. This is meant for local use rather than a public authenticated service. Native loading is synchronous and can raise peak memory while the old session is retained.
+
+## Model lifecycle
+
+Phase 4 adds per-worker reusable packing/logit buffers and optional admin controls.
+Reload closes admission, finishes accepted work, then validates and warms the replacement
+before swapping it in. A failed candidate leaves the old model usable. An explicit
+drain stays drained until resumed. Buffer reuse can be disabled with `--reuse-buffers 0`.
+
+Admin endpoints are disabled unless `MLSERVE_ADMIN_TOKEN` is supplied in the environment.
+Use an empty authenticated POST to `/admin/drain`, `/admin/reload` or `/admin/resume`.
+The [lifecycle notes](docs/lifecycle.md) explain file publication, timeout behavior,
+memory ownership and examples. Start with the [Phase 4 lesson](docs/lessons/phase-4.md)
+and try its questions before opening the [answers](docs/lessons/phase-4-answers.md).
+
+Buffer reuse reduced repeated vector growth in the [recorded study](benchmarks/results/phase-4-summary.md),
+without a convincing throughput gain. Repeated reloads still retained substantial native
+memory; use the [extended observations](docs/verification/phase-4.md) when discussing that limit.
 
 This is an AI-assisted learning project. The [design notes](docs/decisions.md), [roadmap](docs/roadmap.md), [working notes](PROJECT_STATE.md) and [study exercises](docs/lessons/) document the implementation stages and concepts to review. Raw measurements are retained alongside summaries.

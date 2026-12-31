@@ -144,3 +144,11 @@ in-memory work. There is no crash recovery, retry, exactly-once claim, cancellat
 endpoint, or hard compute deadline. Advanced lifecycle/draining belongs to later
 approved phases. Model loading can allocate well beyond weight-file size; no claim
 that file size equals RAM use is made.
+
+## Current Phase 4 ownership
+
+The original phase descriptions above are historical. Current lifecycle/admission,
+model generation replacement and per-worker reusable workspace rules are specified in
+[lifecycle.md](lifecycle.md). Accepted handlers own leases through future completion
+and body construction. Replacement requires zero leases; metadata does not read the
+mutable model pointer. Execution threads retain float storage, not old sessions.

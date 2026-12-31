@@ -2,7 +2,7 @@
 
 Approved December 14, 2026. Time is flexible; progress depends on understanding.
 Agent implementation time is separate from the user's study/review/exercise time.
-Phases 1–3 are complete. Phase 3 was approved December 19, 2026. Phase 4 is the next gate.
+Phases 1–4 are complete. Phase 4 was approved December 30, 2026. Phase 5 is the next gate.
 Rough user-learning budget: 20-30 focused hours, revisited when concepts need practice.
 This is an estimate, not a deadline or a requirement to complete every phase over break.
 

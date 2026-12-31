@@ -86,3 +86,18 @@ Sanitizers check our code; prebuilt ORT itself is not sanitizer-instrumented.
 - https://docs.pytorch.org/vision/0.29/models/generated/torchvision.models.resnet18.html
 - https://docs.pytorch.org/docs/stable/notes/cpu_threading_torchscript_inference.html
 - https://docs.openvino.ai/2025/openvino-workflow/running-inference/optimize-inference/high-level-performance-hints.html
+
+## Phase 4: quiescent model replacement and per-thread workspaces
+
+Close admission and wait for accepted HTTP leases before touching the current Model.
+Construct, validate and warm a candidate before unique_ptr swap; failures keep the
+previous model/generation. Preserve an existing explicit drain. Use a separate
+try-locked control mutex and leave timed-out drains closed. The gate outlives all
+handlers/executor work. Alternatives: shared generation ownership or process rollout;
+both can improve availability but complicate retained memory and batch compatibility.
+
+Retain packed/logit vector capacity per executor thread; keep per-request result rows
+owned. Reuse flag provides a same-binary allocation baseline. Capacity-growth counters
+are not malloc counts and RSS is not a logical ownership metric. Keep Phase 2/3 harnesses
+on explicit reuse=0. Admin controls are environment-secret gated and localhost-only;
+OpenSSL libcrypto handles comparison, without enabling HTTP TLS. See docs/lifecycle.md.
