@@ -23,6 +23,7 @@ from test_lifecycle import control, TOKEN
 
 
 def reload_memory(args):
+    cycles = getattr(args, 'reload_cycles', 3)
     with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryFile() as log:
         models = Path(directory)
         shutil.copyfile(args.models/'resnet18.onnx', models/'resnet18.onnx')
@@ -33,7 +34,7 @@ def reload_memory(args):
         sampler = MemorySampler(process.pid)
         events = []
         try:
-            for generation in range(1, 5):
+            for generation in range(1, cycles + 2):
                 if generation > 1:
                     status, body = control(port, '/admin/reload')
                     assert status == 200 and body['generation'] == generation
@@ -44,11 +45,13 @@ def reload_memory(args):
                 time.sleep(.15)
                 events.append({'generation':generation,'monotonic_ns':time.perf_counter_ns(),
                                'rss_kib':sampler.samples[-1]['rss_kib']})
+                if hasattr(args, 'output'):
+                    args.output.with_suffix('.reload-progress.json').write_text(json.dumps(events,indent=2)+'\n')
         finally:
             memory = sampler.finish()
             process.terminate(); process.wait(timeout=15)
         return {'events':events, 'memory':memory,
-                'scope':'One process, initial session plus three same-file quiescent reloads; sampled RSS, no leak proof'}
+                'scope':f'One process, initial session plus {cycles} same-file quiescent reloads; sampled RSS, no leak proof'}
 
 
 def main():
@@ -57,8 +60,9 @@ def main():
     parser.add_argument('--models',type=Path,default=Path('/models'))
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--requests',type=int,default=80)
+    parser.add_argument('--reload-cycles',type=int,default=3)
     args = parser.parse_args()
-    if args.output.exists() or args.requests < 8 or args.requests % 8:
+    if args.output.exists() or args.requests < 8 or args.requests % 8 or not 1 <= args.reload_cycles <= 64:
         parser.error('Use a new output and a positive multiple of eight requests')
     args.binary = args.binary.resolve()
     manifest = json.loads((args.models/'manifest.json').read_text())
