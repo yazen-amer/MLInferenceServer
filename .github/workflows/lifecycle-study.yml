@@ -1,0 +1,24 @@
+name: Phase 4 controlled lifecycle study
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  study:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare model and independent reference tensors
+        run: docker compose --profile tools run --build --rm prepare
+      - name: Build measurement image before timing
+        run: docker compose --profile tools build test
+      - name: Same-binary repeated workspace and reload experiment
+        run: |
+          mkdir -p benchmarks/results
+          docker compose --profile tools run --rm -e GIT_REVISION="$GITHUB_SHA" -v "$PWD/benchmarks/results:/results" test python3 benchmarks/lifecycle.py --output /results/phase-4.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase-4-study
+          path: benchmarks/results/phase-4.json
